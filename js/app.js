@@ -438,7 +438,7 @@ function paintBookPage(dir = null) {
 
   el("bookLetter").textContent = letter;
   el("bookTitle").textContent = r.name;
-  el("bookMeta").textContent = `${r.servings} portions · ${r.proteinG}g protein · ${r.prepMin + r.cookMin} min`;
+  el("bookMeta").textContent = `${r.servings} portions · ${r.proteinG}g protein · ${r.prepMin + r.cookMin} min · ${r.kcal} kcal`;
   el("bookPreview").innerHTML = scaled
     .map((i) => `<li>${esc(i.item)} — ${prettyQty(i.qty)} ${esc(i.unit)}</li>`)
     .join("");
@@ -478,7 +478,7 @@ function renderLibraryList(items) {
     btn.innerHTML = `
       <span class="body">
         <h3>${esc(r.name)}</h3>
-        <p class="meta">${r.servings} portions · ${r.proteinG}g protein · ${r.prepMin + r.cookMin} min</p>
+        <p class="meta">${r.servings} portions · ${r.proteinG}g protein · ${r.prepMin + r.cookMin} min · ${r.kcal} kcal per serving</p>
       </span>
       <span class="chev" aria-hidden="true">›</span>`;
     list.appendChild(btn);
@@ -542,9 +542,10 @@ function renderPlan() {
       if (recipe) btn.dataset.id = recipe.id;
       btn.innerHTML = `
         <span class="slot" data-slot="${slot}">${SLOT_LABEL[slot]}</span>
-        <span class="body">${
-          recipe ? `<strong>${esc(recipe.name)}</strong>` : `<span class="empty">Tap to add</span>`
-        }</span>
+        <span class="body">
+          <strong>${esc(recipe.name)}</strong>
+          <span class="fine kcal">${recipe.kcal} kcal</span>
+        </span>
         <span class="chev" aria-hidden="true">›</span>`;
       block.appendChild(btn);
     }
@@ -643,6 +644,7 @@ function openModal(title, bodyHtml, actions = []) {
   close.addEventListener("click", closeModal);
   foot.appendChild(close);
   el("modal").hidden = false;
+  el("modalBackdrop").onclick = closeModal;
 }
 
 function closeModal() {
@@ -657,7 +659,7 @@ function showRecipe(id) {
   openModal(
     r.name,
     `
-    <p class="meta">Made for <strong>${target}</strong> portions · ${r.prepMin + r.cookMin} min</p>
+    <p class="meta">Made for <strong>${target}</strong> portions · ${r.prepMin + r.cookMin} min · ${r.kcal} kcal per serving</p>
     <h4>What you need</h4>
     <ul>${scaled.map((i) => `<li>${esc(i.item)} — ${prettyQty(i.qty)} ${esc(i.unit)}</li>`).join("")}</ul>
     <h4>How to make it</h4>

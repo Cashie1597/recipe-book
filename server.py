@@ -81,6 +81,11 @@ def local_advice(message: str, context: dict) -> str:
             f"{hi}cook {portions} portions, cool them quick, freeze flat. Label name + date. "
             "Keep one tray in the fridge for the next couple of days so nothing goes off."
         )
+    if any(w in msg for w in ("calorie", "kcal", "energy", "how much")):
+        return (
+            f"{hi}every recipe shows kcal per serving — tap the card to see. "
+            "Plan totals up automatically once you've filled your week."
+        )
     if plan:
         return (
             f"{hi}you’ve got {len(plan)} meals planned for {people} people, "
@@ -88,9 +93,9 @@ def local_advice(message: str, context: dict) -> str:
             "Next: open Shop for one list, or ask me about a dinner you want to swap."
         )
     return (
-        f"{hi}start in Recipes, open something, tap Add to my week. "
-        f"Or go Plan → Auto-fill. Batches use {portions} portions "
-        f"(change that in You / Profile). Ask me about protein, shopping, or swaps anytime."
+        f"{hi}want some ideas? Browse Recipes or tap Auto-fill to get a week going. "
+        f"Batches are {portions} portions — adjust that in You. "
+        "Ask me about protein, shopping, swaps, or calories anytime."
     )
 
 
