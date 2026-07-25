@@ -1,5 +1,5 @@
 /* Offline shell for Bulk Meal Planner PWA */
-const CACHE = "bulk-meal-planner-v16";
+const CACHE = "bulk-meal-planner-v17";
 const ASSETS = [
   "./",
   "./index.html",

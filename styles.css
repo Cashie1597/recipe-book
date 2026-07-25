@@ -1,18 +1,26 @@
 /* Soft cream UI. Tighter density. Book flip for recipes. */
 
 :root {
-  --bg: #faf6f3;
-  --surface: #ffffff;
-  --text: #2a2422;
-  --muted: #8a7d78;
-  --line: #ece3dc;
-  --accent: #b76e79;
-  --accent-soft: #f5e6e8;
-  --accent-deep: #9a5560;
+  --bg: #f6f0ea;
+  --surface: #fffdfb;
+  --text: #251d19;
+  --muted: #8d7d74;
+  --line: #ecdfd4;
+  --accent: #b25f6e;
+  --accent-soft: #f7e7e9;
+  --accent-deep: #8e4a57;
+  --herb: #68875f;
+  --herb-soft: #e9f0e4;
+  --honey: #c08a3e;
+  --honey-soft: #f7ecd8;
   --radius: 14px;
   --tab-h: 52px;
   --pad: 0.9rem;
+  --shadow-sm: 0 1px 2px rgba(60, 42, 34, 0.05), 0 2px 8px rgba(60, 42, 34, 0.05);
+  --shadow-md: 0 2px 4px rgba(60, 42, 34, 0.06), 0 8px 20px rgba(60, 42, 34, 0.08);
+  --shadow-lg: 0 4px 8px rgba(60, 42, 34, 0.08), 0 16px 36px rgba(60, 42, 34, 0.12);
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --serif: ui-serif, Georgia, "Times New Roman", serif;
   color-scheme: light;
 }
 
@@ -30,6 +38,8 @@ body {
   font-family: var(--font);
   font-size: 16px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -66,9 +76,10 @@ body {
 
 .logo {
   margin: 0;
-  font-size: 1.2rem;
+  font-family: var(--serif);
+  font-size: 1.35rem;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 
 .sub {
@@ -79,6 +90,21 @@ body {
 
 .main {
   padding: 0.25rem var(--pad) 0.85rem;
+}
+
+.page {
+  animation: pageIn 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .page[hidden] {
@@ -112,6 +138,15 @@ body {
   font-weight: 600;
   cursor: pointer;
   min-height: 32px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.filters button:active {
+  transform: scale(0.95);
 }
 
 .filters button[aria-pressed="true"] {
@@ -130,6 +165,10 @@ body {
   font: inherit;
   margin-bottom: 0.45rem;
   min-height: 42px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.2s ease;
 }
 
 .search:focus {
@@ -149,17 +188,49 @@ body {
   font-weight: 650;
   cursor: pointer;
   min-height: 44px;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.btn:active {
+  transform: scale(0.965);
+}
+
+.btn:focus-visible,
+.filters button:focus-visible,
+.pref-chip:focus-visible,
+.chip-ask:focus-visible,
+.tabbar button:focus-visible,
+.book-page:focus-visible,
+.recipe-card:focus-visible,
+.meal-row:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 2px;
 }
 
 .btn.primary {
   background: var(--accent);
   color: #fff;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.btn.primary:hover {
+  background: var(--accent-deep);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent-deep) 75%, transparent);
 }
 
 .btn.ghost {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn.ghost:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
 }
 
 .btn.text {
@@ -167,6 +238,10 @@ body {
   color: var(--accent);
   min-height: 36px;
   padding: 0.35rem 0.4rem;
+}
+
+.btn.text:hover {
+  color: var(--accent-deep);
 }
 
 .btn:disabled {
@@ -226,14 +301,14 @@ body {
   position: relative;
   min-height: min(52vh, 420px);
   background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.04) 0, transparent 14px),
-    linear-gradient(180deg, #fffdfb 0%, #faf4ef 100%);
+    linear-gradient(90deg, rgba(60, 42, 34, 0.05) 0, transparent 14px),
+    linear-gradient(180deg, #fffefb 0%, #faf3ec 100%);
   border: 1px solid var(--line);
-  border-radius: 4px 14px 14px 4px;
+  border-radius: 4px 16px 16px 4px;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.8) inset,
-    4px 8px 22px rgba(42, 36, 34, 0.1),
-    0 0 0 1px rgba(183, 110, 121, 0.06);
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    6px 10px 28px rgba(60, 42, 34, 0.14),
+    0 2px 6px rgba(60, 42, 34, 0.06);
   padding: 1.15rem 1.15rem 1rem 1.35rem;
   overflow: hidden;
 }
@@ -245,25 +320,51 @@ body {
   top: 0;
   bottom: 0;
   width: 10px;
-  background: linear-gradient(90deg, rgba(42, 36, 34, 0.08), transparent);
+  background: linear-gradient(90deg, rgba(60, 42, 34, 0.1), transparent);
+  pointer-events: none;
+}
+
+/* stacked page edges on the right */
+.book-page-inner::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: -1px;
+  width: 5px;
+  border-radius: 0 3px 3px 0;
+  background: repeating-linear-gradient(
+    180deg,
+    #efe4d8 0,
+    #efe4d8 1px,
+    #fbf6ef 1px,
+    #fbf6ef 3px
+  );
+  border-left: 1px solid rgba(60, 42, 34, 0.06);
   pointer-events: none;
 }
 
 .book-letter {
-  margin: 0 0 0.35rem;
-  font-size: 0.7rem;
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  padding: 0.18rem 0.55rem;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--accent-deep);
+  color: #fff;
+  background: var(--accent);
+  border-radius: 4px 4px 4px 0;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .book-title {
   margin: 0 0 0.4rem;
-  font-size: 1.45rem;
-  font-weight: 750;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .book-meta {
@@ -382,7 +483,7 @@ body {
 .feed {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 
 .book-index {
@@ -409,9 +510,20 @@ body {
   color: var(--text);
   cursor: pointer;
   min-height: 56px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    border-color 0.15s ease;
+}
+
+.recipe-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  box-shadow: var(--shadow-md);
 }
 
 .recipe-card:active {
+  transform: scale(0.985);
   border-color: var(--accent);
 }
 
@@ -476,17 +588,52 @@ body {
   color: var(--text);
   cursor: pointer;
   min-height: 50px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    border-color 0.15s ease;
+}
+
+.meal-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  box-shadow: var(--shadow-md);
 }
 
 .meal-row:active {
+  transform: scale(0.985);
   border-color: var(--accent);
 }
 
 .meal-row .slot {
   flex: 0 0 4.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--muted);
+}
+
+.meal-row .slot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--line);
+  flex-shrink: 0;
+}
+
+.meal-row .slot[data-slot="breakfast"]::before {
+  background: var(--honey);
+}
+
+.meal-row .slot[data-slot="lunch"]::before {
+  background: var(--herb);
+}
+
+.meal-row .slot[data-slot="dinner"]::before {
+  background: var(--accent);
 }
 
 .meal-row .body {
@@ -555,17 +702,24 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-  padding: 0.9rem 0.15rem;
+  padding: 0.9rem 0.35rem;
   cursor: pointer;
   font-size: 0.95rem;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+
+.check-list label:hover {
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
 }
 
 .check-list input {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.2rem;
+  height: 1.2rem;
   margin-top: 0.15rem;
   flex-shrink: 0;
   accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .check-list label.done span {
@@ -629,6 +783,7 @@ body {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 0.9rem 1rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .log .meta {
@@ -691,6 +846,7 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-shadow: var(--shadow-sm);
 }
 
 .tips-rail.tall .tip-card {
@@ -753,11 +909,14 @@ body {
 
 /* AI Chef */
 .chef-hero {
-  background: var(--surface);
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent-soft) 65%, transparent) 0%, transparent 55%),
+    var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 0.75rem 0.9rem;
+  padding: 0.9rem 1rem;
   margin-bottom: 0.65rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .chef-kicker {
@@ -771,7 +930,8 @@ body {
 
 .chef-hero h2 {
   margin: 0.25rem 0 0.35rem;
-  font-size: 1.25rem;
+  font-family: var(--serif);
+  font-size: 1.4rem;
   letter-spacing: -0.02em;
 }
 
@@ -828,6 +988,18 @@ body {
   font-size: 0.9rem;
   line-height: 1.45;
   white-space: pre-wrap;
+  animation: bubbleIn 0.22s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes bubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .bubble.user {
@@ -835,6 +1007,7 @@ body {
   background: var(--accent);
   color: #fff;
   border-bottom-right-radius: 4px;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 65%, transparent);
 }
 
 .bubble.chef {
@@ -842,6 +1015,7 @@ body {
   background: var(--surface);
   border: 1px solid var(--line);
   border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow-sm);
 }
 
 .chef-form {
@@ -895,10 +1069,33 @@ body {
   font-weight: 650;
   cursor: pointer;
   min-height: 48px;
+  position: relative;
+  transition: color 0.15s ease;
+}
+
+.tabbar button::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%) scaleX(0.4);
+  width: 26px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--accent);
+  opacity: 0;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
 }
 
 .tabbar button.active {
   color: var(--accent-deep);
+}
+
+.tabbar button.active::before {
+  opacity: 1;
+  transform: translateX(-50%) scaleX(1);
 }
 
 /* Sheet */
@@ -917,7 +1114,8 @@ body {
 .sheet-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(42, 36, 34, 0.3);
+  background: rgba(37, 29, 25, 0.35);
+  backdrop-filter: blur(3px);
 }
 
 .sheet-panel {
@@ -929,7 +1127,19 @@ body {
   background: var(--surface);
   border-radius: 20px 20px 0 0;
   padding: 0.35rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 -12px 40px rgba(42, 36, 34, 0.12);
+  box-shadow: 0 -16px 48px rgba(37, 29, 25, 0.18);
+  animation: sheetUp 0.3s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .sheet-handle {
@@ -998,6 +1208,19 @@ body {
   font: inherit;
   color: var(--text);
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+.swap-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  box-shadow: var(--shadow-sm);
+}
+
+.swap-item:active {
+  transform: scale(0.985);
 }
 
 .swap-item strong {
@@ -1030,6 +1253,7 @@ body {
   padding: 0.7rem 1.15rem;
   border-radius: 999px;
   max-width: 90vw;
+  box-shadow: var(--shadow-lg);
 }
 
 #toast[hidden] {
@@ -1101,10 +1325,11 @@ body {
 
 .setup-title {
   margin: 0 0 0.65rem;
-  font-size: 1.55rem;
+  font-family: var(--serif);
+  font-size: 1.75rem;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .setup-lead {
@@ -1129,6 +1354,7 @@ body {
   border-radius: 14px;
   font-size: 0.92rem;
   font-weight: 550;
+  box-shadow: var(--shadow-sm);
 }
 
 .setup-field {
@@ -1206,6 +1432,15 @@ body {
   font-weight: 600;
   cursor: pointer;
   min-height: 40px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.pref-chip:active {
+  transform: scale(0.95);
 }
 
 .pref-chip[aria-pressed="true"] {
@@ -1216,11 +1451,14 @@ body {
 
 /* Profile */
 .profile-summary {
-  background: var(--surface);
+  background:
+    radial-gradient(130% 150% at 100% 0%, color-mix(in srgb, var(--accent-soft) 60%, transparent) 0%, transparent 55%),
+    var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 1rem 1.1rem;
   margin-bottom: 1.25rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .profile-summary h3 {
@@ -1298,16 +1536,20 @@ body.setup-open .shell {
 
 /* —— Genie-style pantry match —— */
 .genie-card {
-  background: var(--surface);
+  background:
+    radial-gradient(130% 120% at 0% 0%, color-mix(in srgb, var(--herb-soft) 70%, transparent) 0%, transparent 55%),
+    var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 0.75rem 0.9rem 0.9rem;
+  padding: 0.9rem 1rem 1rem;
   margin: 0 0 0.75rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .genie-title {
   margin: 0 0 0.35rem;
-  font-size: 1.15rem;
+  font-family: var(--serif);
+  font-size: 1.3rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -1342,12 +1584,21 @@ body.setup-open .shell {
   font: inherit;
   color: var(--text);
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
 }
 
 .genie-hit:hover,
 .genie-hit:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: var(--shadow-md);
   outline: none;
+}
+
+.genie-hit:active {
+  transform: scale(0.985);
 }
 
 .genie-hit strong {
@@ -1411,7 +1662,10 @@ body.setup-open .shell {
 .cook-progress {
   font-size: 0.85rem;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
 }
 
 .cook-kicker {
@@ -1423,7 +1677,8 @@ body.setup-open .shell {
 
 .cook-step-num {
   margin: 0 0 1rem;
-  font-size: 1.4rem;
+  font-family: var(--serif);
+  font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -1431,7 +1686,7 @@ body.setup-open .shell {
 .cook-step-text {
   flex: 1;
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 550;
   line-height: 1.45;
   letter-spacing: -0.01em;
@@ -1465,5 +1720,6 @@ body.cook-open #setup {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }
