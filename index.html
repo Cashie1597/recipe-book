@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#faf6f3" />
+    <meta name="description" content="Easy recipes, week plan, and a chef that helps. No garlic. No sourdough." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./styles.css?v=16" />
+    <title>Recipe Book</title>
+  </head>
+  <body>
+    <!-- First-run welcome / setup -->
+    <div id="setup" class="setup" hidden>
+      <div class="setup-inner">
+        <div class="setup-progress" aria-hidden="true">
+          <span class="setup-dot" data-step="0"></span>
+          <span class="setup-dot" data-step="1"></span>
+          <span class="setup-dot" data-step="2"></span>
+          <span class="setup-dot" data-step="3"></span>
+        </div>
+
+        <div class="setup-step" data-setup-step="0">
+          <p class="setup-kicker">Hey</p>
+          <h2 class="setup-title">Food, but less stress</h2>
+          <p class="setup-lead">
+            Pick meals, plan the week, get a shopping list, and ask the chef when you’re stuck. Super simple.
+          </p>
+          <ul class="setup-bullets">
+            <li>No garlic · no sourdough — ever</li>
+            <li>Coles / Woolies style pack sizes</li>
+            <li>Add to home screen — works offline</li>
+          </ul>
+        </div>
+
+        <div class="setup-step" data-setup-step="1" hidden>
+          <p class="setup-kicker">You</p>
+          <h2 class="setup-title">Quick intro</h2>
+          <p class="setup-lead">Name is optional — only used for hello messages. Skip it if you want.</p>
+          <label class="setup-field">
+            First name
+            <input id="setupName" type="text" maxlength="40" placeholder="Optional" autocomplete="nickname" />
+          </label>
+          <label class="setup-field">
+            How many people?
+            <input id="setupPeople" type="number" min="1" max="20" value="2" />
+          </label>
+        </div>
+
+        <div class="setup-step" data-setup-step="2" hidden>
+          <p class="setup-kicker">Amounts</p>
+          <h2 class="setup-title">How much food?</h2>
+          <p class="setup-lead">This sizes every recipe and the shopping list for you.</p>
+          <label class="setup-field">
+            Days to plan
+            <input id="setupDays" type="number" min="1" max="7" value="7" />
+          </label>
+          <label class="setup-field">
+            Portions per cook
+            <input id="setupPortions" type="number" min="1" max="50" value="4" />
+          </label>
+          <p class="fine setup-hint">Tip: cooking for 2 with leftovers? Try 4 portions.</p>
+        </div>
+
+        <div class="setup-step" data-setup-step="3" hidden>
+          <p class="setup-kicker">Vibes</p>
+          <h2 class="setup-title">What do you like?</h2>
+          <p class="setup-lead">Tap anything that fits. Change it later in Profile.</p>
+          <div class="pref-grid" id="setupPrefs" role="group" aria-label="Preferences">
+            <button type="button" class="pref-chip" data-pref="mild" aria-pressed="false">Not too spicy</button>
+            <button type="button" class="pref-chip" data-pref="highProtein" aria-pressed="true">More protein</button>
+            <button type="button" class="pref-chip" data-pref="vegetarianLean" aria-pressed="false">More veg</button>
+            <button type="button" class="pref-chip" data-pref="quickMeals" aria-pressed="false">Quick &amp; easy</button>
+          </div>
+          <label class="setup-field">
+            Extra notes <span class="opt">optional</span>
+            <textarea id="setupNotes" rows="2" placeholder="e.g. not into spicy food"></textarea>
+          </label>
+          <p class="fine setup-hint">Always: no garlic, no sourdough. That’s locked in.</p>
+        </div>
+
+        <div class="setup-nav">
+          <button type="button" class="btn ghost" id="setupBack" hidden>Back</button>
+          <button type="button" class="btn text" id="setupCancel" hidden>Cancel</button>
+          <button type="button" class="btn primary" id="setupNext">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="shell" id="appShell">
+      <header class="topbar">
+        <div class="brand">
+          <h1 class="logo" id="pageTitle">Recipe Book</h1>
+          <p class="sub" id="pageSub"></p>
+        </div>
+        <button type="button" class="btn text" id="headerAction" hidden>Fill week</button>
+      </header>
+
+      <main class="main">
+        <!-- BOOK -->
+        <section class="page" data-panel="recipes">
+          <input id="recipeSearch" class="search" type="search" placeholder="Find a recipe" enterkeyhint="search" />
+          <div class="filters" id="filters" role="toolbar" aria-label="Filters"></div>
+
+          <div class="book-stage" id="bookStage">
+            <div class="book-spread" id="bookSpread">
+              <button type="button" class="book-page" id="bookPage" aria-label="Open recipe">
+                <div class="book-page-inner" id="bookPageInner">
+                  <p class="book-letter" id="bookLetter">A</p>
+                  <h2 class="book-title" id="bookTitle">Recipe</h2>
+                  <p class="book-meta" id="bookMeta"></p>
+                  <ul class="book-preview" id="bookPreview"></ul>
+                  <p class="book-hint">Tap to open · swipe to flip</p>
+                </div>
+              </button>
+            </div>
+            <div class="book-nav">
+              <button type="button" class="btn ghost" id="bookPrev" aria-label="Previous page">‹ Prev</button>
+              <span class="book-pager" id="bookPager">1 / 1</span>
+              <button type="button" class="btn ghost" id="bookNext" aria-label="Next page">Next ›</button>
+            </div>
+            <div class="book-list-toggle">
+              <button type="button" class="btn text" id="bookListToggle">Show as list</button>
+            </div>
+          </div>
+
+          <div class="feed" id="recipeList" hidden></div>
+          <div class="tips-rail compact" id="tipsRail" aria-label="Quick tips"></div>
+        </section>
+
+        <!-- PLAN -->
+        <section class="page" data-panel="plan" hidden>
+          <div id="planEmpty" class="empty-panel" hidden>
+            <p>Week’s empty — let’s fill it.</p>
+            <button type="button" class="btn primary" id="emptyFill">Auto-fill my week</button>
+            <button type="button" class="btn ghost" id="emptyBrowse">Pick recipes myself</button>
+            <button type="button" class="btn ghost" id="emptyChef">Ask the chef</button>
+          </div>
+          <div id="planList" class="day-list"></div>
+          <div class="tips-block">
+            <h2 class="section-label">Quick tips</h2>
+            <div class="tips-rail" id="tipsRailPlan"></div>
+          </div>
+          <button type="button" class="link-btn" id="clearPlan" hidden>Clear whole week</button>
+        </section>
+
+        <!-- SHOP -->
+        <section class="page" data-panel="grocery" hidden>
+          <div id="shopEmpty" class="empty-panel" hidden>
+            <p>Plan some meals first, then your list shows up here.</p>
+            <button type="button" class="btn primary" id="shopToPlan">Open plan</button>
+          </div>
+          <div id="shopToolbar" class="shop-toolbar" hidden>
+            <span id="shopCount" class="fine"></span>
+            <button type="button" class="btn text" id="shopUncheck">Uncheck all</button>
+          </div>
+          <ul id="groceryList" class="check-list"></ul>
+        </section>
+
+        <!-- CHEF -->
+        <section class="page" data-panel="chef" hidden>
+          <div class="chef-hero">
+            <p class="chef-kicker">Your chef</p>
+            <h2>Stuck? Just ask</h2>
+            <p class="fine">Meal prep, protein, shopping, swaps — no garlic, no sourdough, ever.</p>
+            <p class="ai-status" id="aiStatus">Checking chef…</p>
+          </div>
+
+          <!-- Genie-style: match pantry → recipes (local library) -->
+          <div class="genie-card" id="genieCard">
+            <p class="setup-kicker">What can I make?</p>
+            <h3 class="genie-title">Tell me what’s in the fridge</h3>
+            <p class="fine genie-lead">We’ll match real recipes from the book (never garlic or sourdough).</p>
+            <label class="setup-field">
+              Ingredients you have
+              <input
+                id="genieIngredients"
+                type="text"
+                maxlength="200"
+                placeholder="e.g. chicken, rice, broccoli, eggs"
+                autocomplete="off"
+              />
+            </label>
+            <p class="section-label" style="margin-top:0.25rem">How much time?</p>
+            <div class="pref-grid" id="genieTime" role="group" aria-label="Time">
+              <button type="button" class="pref-chip" data-time="25" aria-pressed="false">~25 min</button>
+              <button type="button" class="pref-chip" data-time="40" aria-pressed="true">~40 min</button>
+              <button type="button" class="pref-chip" data-time="999" aria-pressed="false">Any time</button>
+            </div>
+            <button type="button" class="btn primary" id="genieGo" style="width:100%">Find meals</button>
+            <div id="genieResults" class="genie-results" hidden></div>
+          </div>
+
+          <div class="tips-block">
+            <h2 class="section-label">Watch &amp; learn</h2>
+            <div class="tips-rail tall" id="tipsRailChef"></div>
+          </div>
+
+          <div class="quick-asks" id="quickAsks">
+            <button type="button" class="chip-ask" data-ask="How do I meal prep for a full week without garlic?">Week prep</button>
+            <button type="button" class="chip-ask" data-ask="How can I get more protein with simple cooking?">More protein</button>
+            <button type="button" class="chip-ask" data-ask="What are easy breakfasts I can make ahead?">Easy breakfasts</button>
+            <button type="button" class="chip-ask" data-ask="How do I use my shopping list better?">Shopping</button>
+            <button type="button" class="chip-ask" data-ask="My dinners feel boring. How do I swap meals?">I’m bored of dinners</button>
+          </div>
+
+          <div class="chat" id="chefChat" aria-live="polite"></div>
+
+          <form id="chefForm" class="chef-form">
+            <label class="sr-only" for="chefInput">Message</label>
+            <textarea
+              id="chefInput"
+              rows="2"
+              maxlength="2000"
+              placeholder="Type anything… what should I cook?"
+              required
+            ></textarea>
+            <button type="submit" class="btn primary" id="chefSend">Send</button>
+          </form>
+        </section>
+
+        <!-- COOKED -->
+        <section class="page" data-panel="log" hidden>
+          <form id="logForm" class="stack">
+            <label>
+              What did you cook?
+              <select id="logRecipe" required></select>
+            </label>
+            <label>
+              How many portions?
+              <input id="logServings" type="number" min="1" max="100" required />
+            </label>
+            <button type="submit" class="btn primary">Log it</button>
+          </form>
+          <ul class="log" id="logList"></ul>
+        </section>
+
+        <!-- PROFILE / SETTINGS -->
+        <section class="page" data-panel="profile" hidden>
+          <div class="profile-summary" id="profileSummary"></div>
+
+          <div class="stack profile-form">
+            <h2 class="section-label">About you</h2>
+            <label>
+              First name <span class="opt">optional</span>
+              <input id="displayName" type="text" maxlength="40" placeholder="Just for hello messages" autocomplete="nickname" />
+            </label>
+            <label>
+              How many people?
+              <input id="people" type="number" min="1" max="20" />
+            </label>
+            <label>
+              Days to plan
+              <input id="days" type="number" min="1" max="7" />
+            </label>
+            <label>
+              Portions per cook
+              <input id="targetServings" type="number" min="1" max="50" />
+            </label>
+
+            <h2 class="section-label">What you like</h2>
+            <div class="pref-grid" id="profilePrefs" role="group" aria-label="Preferences">
+              <button type="button" class="pref-chip" data-pref="mild" aria-pressed="false">Not too spicy</button>
+              <button type="button" class="pref-chip" data-pref="highProtein" aria-pressed="false">More protein</button>
+              <button type="button" class="pref-chip" data-pref="vegetarianLean" aria-pressed="false">More veg</button>
+              <button type="button" class="pref-chip" data-pref="quickMeals" aria-pressed="false">Quick &amp; easy</button>
+            </div>
+
+            <label>
+              Extra notes <span class="opt">optional</span>
+              <textarea id="notes" rows="2" placeholder="e.g. not into spicy food"></textarea>
+            </label>
+
+            <h2 class="section-label">Always off the list</h2>
+            <div class="ban-row" id="bans" aria-label="Banned ingredients">
+              <span class="ban-pill">No garlic</span>
+              <span class="ban-pill">No sourdough</span>
+            </div>
+            <p class="fine">Every recipe and the chef follow this. Can’t turn it off.</p>
+
+            <input id="targetProtein" type="hidden" />
+            <input id="targetKcal" type="hidden" />
+
+            <button type="button" class="btn primary" id="saveProfile">Save</button>
+            <button type="button" class="btn ghost" id="rerunSetup">Redo the welcome setup</button>
+            <button type="button" class="btn ghost" id="resetData">Reset all data</button>
+          </div>
+        </section>
+      </main>
+
+      <nav class="tabbar" aria-label="Main">
+        <button type="button" data-tab="recipes" class="active">Book</button>
+        <button type="button" data-tab="plan">Plan</button>
+        <button type="button" data-tab="grocery">Shop</button>
+        <button type="button" data-tab="chef">Chef</button>
+        <button type="button" data-tab="log">Cooked</button>
+        <button type="button" data-tab="profile">You</button>
+      </nav>
+    </div>
+
+    <div class="sheet" id="modal" hidden>
+      <div class="sheet-backdrop" id="modalBackdrop"></div>
+      <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <h2 id="modalTitle">Title</h2>
+        <div id="modalBody"></div>
+        <div class="sheet-actions" id="modalActions"></div>
+      </div>
+    </div>
+
+    <!-- Cook Mode (MealKit-inspired: big steps, hands free-ish) -->
+    <div id="cookMode" class="cook-mode" hidden>
+      <div class="cook-inner">
+        <header class="cook-top">
+          <button type="button" class="btn text" id="cookExit">Exit</button>
+          <span class="cook-progress" id="cookProgress">1 / 1</span>
+        </header>
+        <p class="cook-kicker" id="cookRecipeName"></p>
+        <h2 class="cook-step-num" id="cookStepNum">Step 1</h2>
+        <p class="cook-step-text" id="cookStepText"></p>
+        <div class="cook-nav">
+          <button type="button" class="btn ghost" id="cookPrev">Back</button>
+          <button type="button" class="btn primary" id="cookNext">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" hidden></div>
+    <script type="module" src="./js/app.js?v=16"></script>
+  </body>
+</html>

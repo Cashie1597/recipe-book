@@ -1,0 +1,19 @@
+# Recipe Book on Render — free web service (Python + static files + /api/chef)
+# Dashboard: New → Blueprint → connect this repo
+services:
+  - type: web
+    name: recipe-book
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: "pip install -r requirements.txt || true"
+    startCommand: "python server.py"
+    healthCheckPath: /api/health
+    envVars:
+      - key: BIND
+        value: "0.0.0.0"
+      - key: PYTHON_VERSION
+        value: "3.12.0"
+      # Optional live AI — set in Render dashboard (secret)
+      - key: XAI_API_KEY
+        sync: false
