@@ -541,7 +541,7 @@ function renderPlan() {
       btn.dataset.act = recipe ? "meal" : "pick";
       if (recipe) btn.dataset.id = recipe.id;
       btn.innerHTML = `
-        <span class="slot">${SLOT_LABEL[slot]}</span>
+        <span class="slot" data-slot="${slot}">${SLOT_LABEL[slot]}</span>
         <span class="body">${
           recipe ? `<strong>${esc(recipe.name)}</strong>` : `<span class="empty">Tap to add</span>`
         }</span>
