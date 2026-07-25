@@ -1,0 +1,2 @@
+# Stdlib only for server.py — keep empty deps so free build stays fast.
+# (file present so Render/Python detection is happy)
