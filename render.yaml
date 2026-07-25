@@ -14,6 +14,6 @@ services:
         value: "0.0.0.0"
       - key: PYTHON_VERSION
         value: "3.12.0"
-      # Optional live AI — set in Render dashboard (secret)
-      - key: XAI_API_KEY
+      # Optional live AI — any OpenAI-compatible key, set in Render dashboard (secret)
+      - key: AI_API_KEY
         sync: false

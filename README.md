@@ -65,12 +65,12 @@ Everything stays in **browser localStorage** on the device that uses the app. Ho
 - **Chef** tab: “Ask my AI chef” chat + quick prompts + tip cards.
 - Server: `server.py` serves static files and `POST /api/chef`, `GET /api/health`.
 - **Without a key:** local rule-based chef (still useful; never suggests garlic/sourdough).
-- **Live AI (xAI / SpaceXAI):** on Fedora create:
+- **Live AI (any OpenAI-compatible API — Groq, Google AI Studio, OpenRouter, xAI…):** on Fedora create:
 
 ```bash
 ssh fedora
 umask 077
-printf 'XAI_API_KEY=your_key_here\nPORT=8766\nBIND=0.0.0.0\n' > ~/.config/bulk-meal-planner.env
+printf 'AI_API_KEY=your_key_here\nAI_BASE_URL=https://api.groq.com/openai/v1\nAI_MODEL=llama-3.3-70b-versatile\nPORT=8766\nBIND=0.0.0.0\n' > ~/.config/bulk-meal-planner.env
 systemctl --user restart bulk-meal-planner.service
 curl -s http://127.0.0.1:8766/api/health
 ```
