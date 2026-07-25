@@ -5,9 +5,10 @@ Static file server + optional AI Chef API for Recipe Book.
 Env:
   PORT              default 8766
   BIND              default 0.0.0.0
-  XAI_API_KEY       optional — enables live AI chef (xAI / SpaceXAI)
-  XAI_MODEL         default grok-4.5
-  XAI_BASE_URL      default https://api.x.ai/v1
+  AI_API_KEY        optional — enables live AI chef (any OpenAI-compatible API)
+  AI_MODEL          default grok-4.5
+  AI_BASE_URL       default https://api.x.ai/v1
+  (XAI_API_KEY / XAI_MODEL / XAI_BASE_URL still work as legacy aliases)
 
 If no API key, /api/chef returns local rule-based advice (still useful offline).
 """
@@ -25,9 +26,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "8766"))
 BIND = os.environ.get("BIND", "0.0.0.0")
-XAI_KEY = os.environ.get("XAI_API_KEY", "").strip()
-XAI_MODEL = os.environ.get("XAI_MODEL", "grok-4.5")
-XAI_BASE = os.environ.get("XAI_BASE_URL", "https://api.x.ai/v1").rstrip("/")
+XAI_KEY = (os.environ.get("AI_API_KEY") or os.environ.get("XAI_API_KEY") or "").strip()
+XAI_MODEL = os.environ.get("AI_MODEL") or os.environ.get("XAI_MODEL") or "grok-4.5"
+XAI_BASE = (os.environ.get("AI_BASE_URL") or os.environ.get("XAI_BASE_URL") or "https://api.x.ai/v1").rstrip("/")
 
 SYSTEM = """You are a friendly home cooking chef helping a teen (~16) plan easy meals.
 Rules you MUST follow:
@@ -212,7 +213,7 @@ class Handler(SimpleHTTPRequestHandler):
 def main():
     os.chdir(ROOT)
     httpd = ThreadingHTTPServer((BIND, PORT), Handler)
-    mode = "AI on" if XAI_KEY else "local chef (set XAI_API_KEY for live AI)"
+    mode = f"AI on ({XAI_MODEL} @ {XAI_BASE})" if XAI_KEY else "local chef (set AI_API_KEY for live AI)"
     print(f"Recipe Book server http://{BIND}:{PORT}/  [{mode}]", flush=True)
     httpd.serve_forever()
 
