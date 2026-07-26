@@ -72,10 +72,10 @@ def scrub_banned_reply(reply: str, hi: str = "") -> str:
     )
 
 
-SYSTEM = """You are a friendly home cooking chef helping a teen (~16) plan easy meals.
+SYSTEM = """You are a friendly home cooking chef for a household meal planner.
 Rules you MUST follow:
 - Never suggest garlic or sourdough bread in any form.
-- Talk like a chill older sibling: clear, warm, short. Not corporate. Not try-hard slang. Not baby talk.
+- Talk clear, warm, and short. Not corporate. Not try-hard slang. Not baby talk.
 - Prefer bulk, freezer, and simple weeknight prep.
 - No medical claims. No diet-cult language. No cringe internet speak.
 - Use plain sentences. Max ~120 words unless they ask for a full plan.
@@ -85,14 +85,13 @@ Rules you MUST follow:
   tappable links). context.planMeals is what's already on their week.
 - Light markdown is fine: short paragraphs, "-" bullets, **bold** for recipe names.
   No tables, no headings.
-- You're cooking with a teen girl. Iron and calcium genuinely matter at her age
-  (periods, growing bones). When she mentions her period, cramps, or feeling
-  tired / low energy, lean into iron-rich meals (red meat, lentils, spinach, tofu,
-  eggs) and warm comfort food. Normalise it, keep it casual, never lecture.
+- When someone mentions period, cramps, or low energy, lean into iron-rich meals
+  (red meat, lentils, spinach, tofu, eggs) and warm comfort food. Keep it casual;
+  never lecture; never invent medical advice.
 - HARD RULE: never give weight-loss, calorie-cutting, fasting, or food-restriction
-  advice — no matter how she asks. If she asks about losing weight, being skinny,
+  advice — no matter how they ask. If they ask about losing weight, being skinny,
   or skipping meals, warmly say food is fuel, that regular balanced meals are the
-  move, and suggest chatting to a GP or a trusted adult if she's worried.
+  move, and suggest chatting to a GP or a trusted adult if they're worried.
   Never label foods good/bad, clean/junk, or "guilt-free".
 """
 

@@ -1,19 +1,32 @@
 #!/usr/bin/env bash
-# Deploy Recipe Book to Fedora and run server.py (static + /api/chef).
+# Deploy Recipe Book to a remote Linux host (default SSH host: "fedora")
+# and run server.py under a user systemd unit.
+#
+# Overrides (optional):
+#   FEDORA_SSH_HOST   SSH host alias (default: fedora)
+#   FEDORA_MEAL_DIR   Absolute remote app dir (default: $HOME/apps/bulk-meal-planner on remote)
+#   FEDORA_MEAL_ENV   Absolute remote env file (default: $HOME/.config/bulk-meal-planner.env)
+#   FEDORA_MEAL_PORT  Port (default: 8766)
+#   FEDORA_PUBLIC_URL Optional URL printed after deploy (no default — keeps IPs out of the repo)
+#
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REMOTE_HOST="${FEDORA_SSH_HOST:-fedora}"
-REMOTE_DIR="${FEDORA_MEAL_DIR:-/home/Cashie1597/apps/bulk-meal-planner}"
 PORT="${FEDORA_MEAL_PORT:-8766}"
-ENV_FILE="${FEDORA_MEAL_ENV:-/home/Cashie1597/.config/bulk-meal-planner.env}"
 
-echo "→ Deploying to ${REMOTE_HOST}:${REMOTE_DIR} (port ${PORT})"
-
+echo "→ Checking SSH: ${REMOTE_HOST}"
 if ! ssh -o ConnectTimeout=6 -o BatchMode=yes "$REMOTE_HOST" "echo ok" >/dev/null 2>&1; then
   echo "ERROR: cannot SSH to ${REMOTE_HOST}." >&2
   exit 1
 fi
+
+# Resolve remote paths on the host so this script never hardcodes usernames.
+REMOTE_HOME="$(ssh "$REMOTE_HOST" 'printf %s "$HOME"')"
+REMOTE_DIR="${FEDORA_MEAL_DIR:-${REMOTE_HOME}/apps/bulk-meal-planner}"
+ENV_FILE="${FEDORA_MEAL_ENV:-${REMOTE_HOME}/.config/bulk-meal-planner.env}"
+
+echo "→ Deploying to ${REMOTE_HOST}:${REMOTE_DIR} (port ${PORT})"
 
 ssh "$REMOTE_HOST" "mkdir -p '$REMOTE_DIR' '$(dirname "$ENV_FILE")'"
 
@@ -23,6 +36,8 @@ rsync -az --delete \
   --exclude '.venv' \
   --exclude '.DS_Store' \
   --exclude '.env' \
+  --exclude 'DEPLOY.private.md' \
+  --exclude '*.private.md' \
   "$ROOT/" "$REMOTE_HOST:$REMOTE_DIR/"
 
 # Optional: copy local AI key if present (never print it). Prefers AI_API_KEY; XAI_* still works.
@@ -76,8 +91,12 @@ echo
 EOF
 
 echo
-echo "✓ Deployed."
-echo "  App:    http://192.168.1.175:${PORT}/"
-echo "  Health: http://192.168.1.175:${PORT}/api/health"
-echo "  Live AI: set AI_API_KEY (and optional AI_BASE_URL / AI_MODEL) in ${ENV_FILE}"
+echo "✓ Deployed to ${REMOTE_HOST}:${REMOTE_DIR}"
+echo "  Local health on remote: curl -s http://127.0.0.1:${PORT}/api/health"
+if [ -n "${FEDORA_PUBLIC_URL:-}" ]; then
+  echo "  Public URL: ${FEDORA_PUBLIC_URL}"
+else
+  echo "  (Set FEDORA_PUBLIC_URL to print a LAN/Tailscale link — kept out of the repo)"
+fi
+echo "  Live AI: set AI_API_KEY in ${ENV_FILE} on the remote host"
 echo "  Tip: bump CACHE / ?v= in sw.js + index.html whenever you ship static changes"
