@@ -8,7 +8,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <link rel="stylesheet" href="./styles.css?v=17" />
+    <link rel="stylesheet" href="./styles.css?v=20" />
     <title>Recipe Book</title>
   </head>
   <body>
@@ -73,7 +73,9 @@
             <button type="button" class="pref-chip" data-pref="highProtein" aria-pressed="true">More protein</button>
             <button type="button" class="pref-chip" data-pref="vegetarianLean" aria-pressed="false">More veg</button>
             <button type="button" class="pref-chip" data-pref="quickMeals" aria-pressed="false">Quick &amp; easy</button>
+            <button type="button" class="pref-chip" data-pref="ironFocus" aria-pressed="false">Iron boost</button>
           </div>
+          <p class="fine setup-hint">Iron boost leans into iron-rich meals — great for energy, especially around your period.</p>
           <label class="setup-field">
             Extra notes <span class="opt">optional</span>
             <textarea id="setupNotes" rows="2" placeholder="e.g. not into spicy food"></textarea>
@@ -111,6 +113,7 @@
                   <p class="book-letter" id="bookLetter">A</p>
                   <h2 class="book-title" id="bookTitle">Recipe</h2>
                   <p class="book-meta" id="bookMeta"></p>
+                  <div class="nut-row" id="bookBadges"></div>
                   <ul class="book-preview" id="bookPreview"></ul>
                   <p class="book-hint">Tap to open · swipe to flip</p>
                 </div>
@@ -156,6 +159,7 @@
             <span id="shopCount" class="fine"></span>
             <button type="button" class="btn text" id="shopUncheck">Uncheck all</button>
           </div>
+          <div id="shopProgress" class="progressbar" hidden aria-hidden="true"><span></span></div>
           <ul id="groceryList" class="check-list"></ul>
         </section>
 
@@ -199,13 +203,18 @@
           </div>
 
           <div class="quick-asks" id="quickAsks">
-            <button type="button" class="chip-ask" data-ask="How do I meal prep for a full week without garlic?">Week prep</button>
+            <button type="button" class="chip-ask" data-ask="How do I meal prep for a full week?">Week prep</button>
             <button type="button" class="chip-ask" data-ask="How can I get more protein with simple cooking?">More protein</button>
             <button type="button" class="chip-ask" data-ask="What are easy breakfasts I can make ahead?">Easy breakfasts</button>
+            <button type="button" class="chip-ask" data-ask="What should I eat during my period week?">Period week</button>
+            <button type="button" class="chip-ask" data-ask="I’ve been feeling tired lately — what foods help with energy?">Always tired</button>
             <button type="button" class="chip-ask" data-ask="How do I use my shopping list better?">Shopping</button>
             <button type="button" class="chip-ask" data-ask="My dinners feel boring. How do I swap meals?">I’m bored of dinners</button>
           </div>
 
+          <div class="chat-tools">
+            <button type="button" class="btn text" id="chatClear">Clear chat</button>
+          </div>
           <div class="chat" id="chefChat" aria-live="polite"></div>
 
           <form id="chefForm" class="chef-form">
@@ -266,7 +275,9 @@
               <button type="button" class="pref-chip" data-pref="highProtein" aria-pressed="false">More protein</button>
               <button type="button" class="pref-chip" data-pref="vegetarianLean" aria-pressed="false">More veg</button>
               <button type="button" class="pref-chip" data-pref="quickMeals" aria-pressed="false">Quick &amp; easy</button>
+              <button type="button" class="pref-chip" data-pref="ironFocus" aria-pressed="false">Iron boost</button>
             </div>
+            <p class="fine">Iron boost leans into iron-rich meals — good for energy, especially around your period.</p>
 
             <label>
               Extra notes <span class="opt">optional</span>
@@ -280,6 +291,13 @@
             </div>
             <p class="fine">Every recipe and the chef follow this. Can’t turn it off.</p>
 
+            <h2 class="section-label">Look</h2>
+            <div class="pref-grid" id="themeChoice" role="group" aria-label="Theme">
+              <button type="button" class="pref-chip" data-theme-choice="auto" aria-pressed="true">Auto</button>
+              <button type="button" class="pref-chip" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="pref-chip" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+
             <input id="targetProtein" type="hidden" />
             <input id="targetKcal" type="hidden" />
 
@@ -291,12 +309,30 @@
       </main>
 
       <nav class="tabbar" aria-label="Main">
-        <button type="button" data-tab="recipes" class="active">Book</button>
-        <button type="button" data-tab="plan">Plan</button>
-        <button type="button" data-tab="grocery">Shop</button>
-        <button type="button" data-tab="chef">Chef</button>
-        <button type="button" data-tab="log">Cooked</button>
-        <button type="button" data-tab="profile">You</button>
+        <button type="button" data-tab="recipes" class="active">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h6a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 4h-6a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg>
+          <span>Book</span>
+        </button>
+        <button type="button" data-tab="plan">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+          <span>Plan</span>
+        </button>
+        <button type="button" data-tab="grocery">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 4-7M19 11l-4-7M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.6-7.4"/></svg>
+          <span>Shop</span>
+        </button>
+        <button type="button" data-tab="chef">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>
+          <span>Chef</span>
+        </button>
+        <button type="button" data-tab="log">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5 11.5 14 15 9.5"/><circle cx="12" cy="12" r="9"/></svg>
+          <span>Cooked</span>
+        </button>
+        <button type="button" data-tab="profile">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M6 21v-1a6 6 0 0 1 12 0v1"/></svg>
+          <span>You</span>
+        </button>
       </nav>
     </div>
 
@@ -317,9 +353,14 @@
           <button type="button" class="btn text" id="cookExit">Exit</button>
           <span class="cook-progress" id="cookProgress">1 / 1</span>
         </header>
+        <div class="cook-bar" aria-hidden="true"><span id="cookBarFill"></span></div>
         <p class="cook-kicker" id="cookRecipeName"></p>
         <h2 class="cook-step-num" id="cookStepNum">Step 1</h2>
         <p class="cook-step-text" id="cookStepText"></p>
+        <div class="cook-extra">
+          <button type="button" class="btn ghost" id="cookTimerBtn" hidden>⏱ Start timer</button>
+          <div class="cook-timer" id="cookTimerDisplay" hidden aria-live="polite"></div>
+        </div>
         <div class="cook-nav">
           <button type="button" class="btn ghost" id="cookPrev">Back</button>
           <button type="button" class="btn primary" id="cookNext">Next</button>
@@ -328,6 +369,6 @@
     </div>
 
     <div id="toast" hidden></div>
-    <script type="module" src="./js/app.js?v=17"></script>
+    <script type="module" src="./js/app.js?v=20"></script>
   </body>
 </html>

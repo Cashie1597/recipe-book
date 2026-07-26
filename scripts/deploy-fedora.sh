@@ -25,15 +25,23 @@ rsync -az --delete \
   --exclude '.env' \
   "$ROOT/" "$REMOTE_HOST:$REMOTE_DIR/"
 
-# Optional: copy local XAI key if present (never print it)
-if [ -n "${XAI_API_KEY:-}" ]; then
-  ssh "$REMOTE_HOST" "umask 077; printf 'XAI_API_KEY=%s\nPORT=%s\nBIND=0.0.0.0\n' \"$XAI_API_KEY\" \"$PORT\" > '$ENV_FILE'"
-  echo "→ Wrote remote env file (XAI_API_KEY present locally)"
+# Optional: copy local AI key if present (never print it). Prefers AI_API_KEY; XAI_* still works.
+AI_KEY_VALUE="${AI_API_KEY:-${XAI_API_KEY:-}}"
+AI_BASE_VALUE="${AI_BASE_URL:-${XAI_BASE_URL:-}}"
+AI_MODEL_VALUE="${AI_MODEL:-${XAI_MODEL:-}}"
+if [ -n "$AI_KEY_VALUE" ]; then
+  ssh "$REMOTE_HOST" "umask 077; {
+    printf 'AI_API_KEY=%s\n' \"$AI_KEY_VALUE\"
+    [ -n \"$AI_BASE_VALUE\" ] && printf 'AI_BASE_URL=%s\n' \"$AI_BASE_VALUE\"
+    [ -n \"$AI_MODEL_VALUE\" ] && printf 'AI_MODEL=%s\n' \"$AI_MODEL_VALUE\"
+    printf 'PORT=%s\nBIND=0.0.0.0\n' \"$PORT\"
+  } > '$ENV_FILE'"
+  echo "→ Wrote remote env file (AI_API_KEY present locally)"
 elif ssh "$REMOTE_HOST" "test -f '$ENV_FILE'"; then
   echo "→ Using existing remote env: $ENV_FILE"
 else
-  ssh "$REMOTE_HOST" "umask 077; printf 'PORT=%s\nBIND=0.0.0.0\n# XAI_API_KEY=\n' \"$PORT\" > '$ENV_FILE'"
-  echo "→ No XAI_API_KEY set — chef uses local advice until you add a key to $ENV_FILE"
+  ssh "$REMOTE_HOST" "umask 077; printf 'PORT=%s\nBIND=0.0.0.0\n# AI_API_KEY=\n# AI_BASE_URL=\n# AI_MODEL=\n' \"$PORT\" > '$ENV_FILE'"
+  echo "→ No AI_API_KEY set — chef uses local advice until you add a key to $ENV_FILE"
 fi
 
 ssh "$REMOTE_HOST" bash -s <<EOF
@@ -71,4 +79,5 @@ echo
 echo "✓ Deployed."
 echo "  App:    http://192.168.1.175:${PORT}/"
 echo "  Health: http://192.168.1.175:${PORT}/api/health"
-echo "  Live AI: set XAI_API_KEY in ${ENV_FILE} on Fedora (or export locally before deploy)"
+echo "  Live AI: set AI_API_KEY (and optional AI_BASE_URL / AI_MODEL) in ${ENV_FILE}"
+echo "  Tip: bump CACHE / ?v= in sw.js + index.html whenever you ship static changes"

@@ -5,12 +5,15 @@ import {
   scaleIngredients,
   suggestSwaps,
   recipeIsSafe,
+  isIronRich,
+  isCalciumRich,
 } from "./recipes.js";
 import { TIPS } from "./tips.js";
 
 /* v4 = clean slate for the “this is the one” build */
 const LS_STATE = "bulk-meal-planner-v4";
 const LS_SHOP = "bulk-meal-shop-checks-v4";
+const LS_CHAT = "bulk-meal-chat-v1";
 const LEGACY_LS = [
   "bulk-meal-planner-v1",
   "bulk-meal-planner-v2",
@@ -21,7 +24,10 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const SLOTS = ["breakfast", "lunch", "dinner"];
 const SLOT_LABEL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
 
-const PREF_KEYS = ["mild", "highProtein", "vegetarianLean", "quickMeals"];
+const PREF_KEYS = ["mild", "highProtein", "vegetarianLean", "quickMeals", "ironFocus"];
+const THEME_KEYS = ["auto", "light", "dark"];
+const CHAT_MAX = 80;
+const CHAT_HISTORY_SENT = 12;
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -30,8 +36,69 @@ const FILTERS = [
   { id: "bulk", label: "Big batch" },
   { id: "quick", label: "Quick" },
   { id: "protein", label: "Protein" },
+  { id: "iron", label: "Iron" },
+  { id: "calcium", label: "Calcium" },
   { id: "vegetarian", label: "Veg" },
 ];
+
+/* Longest keyword wins, so “coconut milk” lands in Pantry, not Dairy. */
+const AISLES = [
+  {
+    id: "produce",
+    label: "Fruit & veg",
+    words: [
+      "onion", "tomato", "broccolini", "broccoli", "carrot", "spinach", "zucchini",
+      "capsicum", "cucumber", "lettuce", "sweet potato", "potato", "pumpkin",
+      "mushroom", "lemon", "lime", "banana", "berries", "berry", "apple", "avocado",
+      "ginger", "basil", "coriander", "parsley", "spring onion", "celery", "corn",
+      "peas", "green beans", "cabbage", "kale", "salad", "veg mix", "herbs", "fruit",
+      "mango", "orange", "pear", "grapes",
+    ],
+  },
+  {
+    id: "meat",
+    label: "Meat & seafood",
+    words: [
+      "chicken", "beef", "mince", "turkey", "pork", "lamb", "salmon", "tuna",
+      "fish", "prawn", "cod", "sausage", "bacon", "ham", "steak", "drumstick",
+    ],
+  },
+  {
+    id: "dairy",
+    label: "Dairy, eggs & fridge",
+    words: [
+      "milk", "cheese", "yoghurt", "yogurt", "butter", "cream", "egg", "feta",
+      "mozzarella", "parmesan", "cottage", "tofu", "hummus", "tzatziki",
+    ],
+  },
+  {
+    id: "bakery",
+    label: "Bakery",
+    words: ["bread", "roll", "bun", "pita", "wrap", "tortilla"],
+  },
+  {
+    id: "frozen",
+    label: "Frozen",
+    words: ["frozen"],
+  },
+  {
+    id: "pantry",
+    label: "Pantry",
+    words: [
+      "rice", "pasta", "oats", "flour", "sugar", "oil", "soy sauce", "soy", "sauce",
+      "stock", "paprika", "cumin", "oregano", "salt", "pepper", "honey",
+      "peanut butter", "peanut", "chickpea", "lentil", "bean", "quinoa", "barley",
+      "noodle", "coconut milk", "coconut", "tinned", "canned", "vinegar", "miso",
+      "chia", "curry", "seeds", "nuts", "spice", "cinnamon", "vanilla", "maple",
+      "sesame", "cornflour", "breadcrumb", "passata", "tomato paste", "risotto",
+      "arborio", "couscous",
+    ],
+  },
+];
+const AISLE_OTHER = { id: "other", label: "Everything else" };
+const AISLE_WORDS = AISLES.flatMap((a) => a.words.map((w) => [w, a])).sort(
+  (x, y) => y[0].length - x[0].length,
+);
 
 const defaultState = () => ({
   profile: {
@@ -43,12 +110,14 @@ const defaultState = () => ({
     targetProteinG: 100,
     targetKcal: 2000,
     notes: "",
+    theme: "auto",
     bans: [...BANNED_INGREDIENTS],
     prefs: {
       mild: false,
       highProtein: true,
       vegetarianLean: false,
       quickMeals: false,
+      ironFocus: false,
     },
   },
   plan: {},
@@ -64,6 +133,7 @@ function mergeState(parsed) {
     prefs: { ...base.profile.prefs, ...((parsed.profile && parsed.profile.prefs) || {}) },
     bans: [...BANNED_INGREDIENTS],
   };
+  if (!THEME_KEYS.includes(next.profile.theme)) next.profile.theme = "auto";
   next.plan = parsed.plan || {};
   next.log = Array.isArray(parsed.log) ? parsed.log : [];
   return next;
@@ -81,23 +151,23 @@ function resetAllData() {
   try {
     localStorage.removeItem(LS_STATE);
     localStorage.removeItem(LS_SHOP);
+    localStorage.removeItem(LS_CHAT);
     wipeLegacyStorage();
   } catch {
     /* ignore */
   }
   state = defaultState();
   shopChecks = {};
+  chatLog = [];
   bookIndex = 0;
   bookItems = [];
   bookListMode = false;
   activeFilter = "all";
   currentTab = "recipes";
-  const chat = el("chefChat");
-  if (chat) {
-    chat.innerHTML = "";
-    delete chat.dataset.setupGreeted;
-  }
   save();
+  applyTheme();
+  seedChatGreeting();
+  renderChat();
   paint();
   showSetup(0);
   toast("Fresh start");
@@ -132,8 +202,28 @@ function saveChecks(map) {
   localStorage.setItem(LS_SHOP, JSON.stringify(map));
 }
 
+function loadChat() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(LS_CHAT) || "[]");
+    return Array.isArray(arr)
+      ? arr.filter((m) => m && (m.role === "user" || m.role === "chef") && m.text)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveChat() {
+  try {
+    localStorage.setItem(LS_CHAT, JSON.stringify(chatLog.slice(-CHAT_MAX)));
+  } catch {
+    /* storage full — chat is disposable */
+  }
+}
+
 let state = load();
 let shopChecks = loadChecks();
+let chatLog = loadChat();
 let activeFilter = "all";
 let currentTab = "recipes";
 let setupStep = 0;
@@ -142,6 +232,7 @@ let bookIndex = 0;
 let bookItems = [];
 let bookListMode = false;
 let bookTouchX = null;
+let chefBusy = false;
 
 function planKey(day, slot) {
   return `${day}|${slot}`;
@@ -151,14 +242,36 @@ function el(id) {
   return document.getElementById(id);
 }
 
-function toast(msg) {
+function buzz(pattern = 12) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    /* ignore */
+  }
+}
+
+function toast(msg, opts = {}) {
   const t = el("toast");
-  t.textContent = msg;
+  t.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = msg;
+  t.appendChild(span);
+  if (typeof opts.undo === "function") {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Undo";
+    b.addEventListener("click", () => {
+      t.hidden = true;
+      clearTimeout(toast._t);
+      opts.undo();
+    });
+    t.appendChild(b);
+  }
   t.hidden = false;
   clearTimeout(toast._t);
   toast._t = setTimeout(() => {
     t.hidden = true;
-  }, 1800);
+  }, opts.undo ? 5000 : 1800);
 }
 
 function clamp(n, a, b) {
@@ -181,6 +294,10 @@ function activeDays() {
   return DAYS.slice(0, state.profile.days);
 }
 
+function todayName() {
+  return DAYS[(new Date().getDay() + 6) % 7];
+}
+
 function planCount() {
   return Object.values(state.plan).filter(Boolean).length;
 }
@@ -193,7 +310,41 @@ function matchesFilter(r) {
   if (activeFilter === "all") return true;
   if (activeFilter === "quick") return r.prepMin + r.cookMin <= 35 || r.tags.includes("quick");
   if (activeFilter === "easy") return r.tags.includes("easy") || r.ingredients.length <= 7;
+  if (activeFilter === "iron") return isIronRich(r);
+  if (activeFilter === "calcium") return isCalciumRich(r);
   return r.tags.includes(activeFilter);
+}
+
+function nutBadges(r) {
+  const out = [];
+  if (isIronRich(r)) out.push('<span class="nut iron">Iron-rich</span>');
+  if (isCalciumRich(r)) out.push('<span class="nut cal">Calcium</span>');
+  return out.join("");
+}
+
+/* —— theme —— */
+function applyTheme() {
+  const choice = THEME_KEYS.includes(state.profile.theme) ? state.profile.theme : "auto";
+  const root = document.documentElement;
+  if (choice === "auto") root.removeAttribute("data-theme");
+  else root.dataset.theme = choice;
+  const dark =
+    choice === "dark" ||
+    (choice === "auto" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", dark ? "#191411" : "#faf6f3");
+}
+
+function paintThemeChips() {
+  const root = el("themeChoice");
+  if (!root) return;
+  const choice = state.profile.theme || "auto";
+  root.querySelectorAll("[data-theme-choice]").forEach((btn) => {
+    btn.setAttribute(
+      "aria-pressed",
+      btn.getAttribute("data-theme-choice") === choice ? "true" : "false",
+    );
+  });
 }
 
 /* —— header —— */
@@ -267,6 +418,7 @@ function renderProfileSummary() {
   if (p.prefs?.highProtein) prefLabels.push("Protein");
   if (p.prefs?.vegetarianLean) prefLabels.push("More veg");
   if (p.prefs?.quickMeals) prefLabels.push("Quick");
+  if (p.prefs?.ironFocus) prefLabels.push("Iron boost");
   box.innerHTML = `
     <h3>${greeting}</h3>
     <p>${p.people} people · ${p.days} days · ${p.targetServingsPerMeal} portions each cook</p>
@@ -288,6 +440,7 @@ function renderProfile() {
   el("targetKcal").value = p.targetKcal;
   el("notes").value = p.notes || "";
   paintPrefs(el("profilePrefs"), p.prefs);
+  paintThemeChips();
   renderProfileSummary();
 }
 
@@ -401,7 +554,8 @@ function filteredRecipes() {
       (r) =>
         !q ||
         r.name.toLowerCase().includes(q) ||
-        r.tags.some((t) => t.includes(q)),
+        r.tags.some((t) => t.includes(q)) ||
+        r.ingredients.some((i) => String(i.item).toLowerCase().includes(q)),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -439,6 +593,8 @@ function paintBookPage(dir = null) {
   el("bookLetter").textContent = letter;
   el("bookTitle").textContent = r.name;
   el("bookMeta").textContent = `${r.servings} portions · ${r.proteinG}g protein · ${r.prepMin + r.cookMin} min · ${r.kcal} kcal`;
+  const badges = el("bookBadges");
+  if (badges) badges.innerHTML = nutBadges(r);
   el("bookPreview").innerHTML = scaled
     .map((i) => `<li>${esc(i.item)} — ${prettyQty(i.qty)} ${esc(i.unit)}</li>`)
     .join("");
@@ -475,10 +631,12 @@ function renderLibraryList(items) {
     btn.type = "button";
     btn.className = "recipe-card";
     btn.dataset.id = r.id;
+    const nb = nutBadges(r);
     btn.innerHTML = `
       <span class="body">
         <h3>${esc(r.name)}</h3>
         <p class="meta">${r.servings} portions · ${r.proteinG}g protein · ${r.prepMin + r.cookMin} min · ${r.kcal} kcal per serving</p>
+        ${nb ? `<span class="nut-row">${nb}</span>` : ""}
       </span>
       <span class="chev" aria-hidden="true">›</span>`;
     list.appendChild(btn);
@@ -516,24 +674,31 @@ function renderPlan() {
 
   empty.hidden = count > 0;
   clearBtn.hidden = count === 0;
-  root.hidden = count === 0 && false; // always show days so they can add
-  // Show day list always so empty slots are tappable
-  root.hidden = false;
-  if (count === 0) {
-    empty.hidden = false;
-  } else {
-    empty.hidden = true;
-  }
+  root.hidden = false; // day list stays visible so empty slots are tappable
 
+  const today = todayName();
   root.innerHTML = "";
   for (const day of activeDays()) {
     const block = document.createElement("section");
     block.className = "day-block";
-    block.innerHTML = `<h2 class="day-label">${day}</h2>`;
+    if (day === today) block.classList.add("today");
+
+    let dayKcal = 0;
+    const rowsHtml = [];
     for (const slot of SLOTS) {
       const key = planKey(day, slot);
       const id = state.plan[key];
       const recipe = id ? recipeById(id) : null;
+      if (recipe) dayKcal += recipe.kcal || 0;
+      rowsHtml.push({ key, slot, recipe });
+    }
+
+    block.innerHTML = `<div class="day-head">
+      <h2 class="day-label">${day}${day === today ? '<span class="today-pill">Today</span>' : ""}</h2>
+      ${dayKcal ? `<span class="day-kcal">≈ ${dayKcal.toLocaleString()} kcal</span>` : ""}
+    </div>`;
+
+    for (const { key, slot, recipe } of rowsHtml) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "meal-row";
@@ -543,10 +708,14 @@ function renderPlan() {
       btn.innerHTML = `
         <span class="slot" data-slot="${slot}">${SLOT_LABEL[slot]}</span>
         <span class="body">
-          <strong>${esc(recipe.name)}</strong>
-          <span class="fine kcal">${recipe.kcal} kcal</span>
+          ${
+            recipe
+              ? `<strong>${esc(recipe.name)}</strong>
+                 <span class="fine kcal">${recipe.kcal} kcal</span>`
+              : `<span class="empty">Add something</span>`
+          }
         </span>
-        <span class="chev" aria-hidden="true">›</span>`;
+        <span class="chev" aria-hidden="true">${recipe ? "›" : "＋"}</span>`;
       block.appendChild(btn);
     }
     root.appendChild(block);
@@ -570,15 +739,23 @@ function groceryRows() {
   return [...need.values()].sort((a, b) => a.item.localeCompare(b.item));
 }
 
+function aisleFor(item) {
+  const l = String(item).toLowerCase();
+  for (const [w, a] of AISLE_WORDS) if (l.includes(w)) return a;
+  return AISLE_OTHER;
+}
+
 function renderGrocery() {
   const rows = groceryRows();
   const empty = el("shopEmpty");
   const toolbar = el("shopToolbar");
   const list = el("groceryList");
+  const progress = el("shopProgress");
 
   if (!rows.length) {
     empty.hidden = false;
     toolbar.hidden = true;
+    if (progress) progress.hidden = true;
     list.innerHTML = "";
     return;
   }
@@ -586,18 +763,45 @@ function renderGrocery() {
   toolbar.hidden = false;
   const done = rows.filter((r) => shopChecks[r.key]).length;
   el("shopCount").textContent = `${done} / ${rows.length} done`;
+  if (progress) {
+    progress.hidden = false;
+    const fill = progress.querySelector("span");
+    if (fill) fill.style.width = `${Math.round((done / rows.length) * 100)}%`;
+    progress.classList.toggle("complete", done === rows.length);
+  }
 
-  list.innerHTML = rows
-    .map((r) => {
-      const checked = !!shopChecks[r.key];
-      return `<li>
-        <label class="${checked ? "done" : ""}">
-          <input type="checkbox" data-shop="${esc(r.key)}" ${checked ? "checked" : ""} />
-          <span><strong>${esc(r.item)}</strong> — ${prettyQty(r.qty)} ${esc(r.unit)}</span>
-        </label>
-      </li>`;
-    })
-    .join("");
+  const groups = new Map();
+  for (const r of rows) {
+    const a = aisleFor(r.item);
+    if (!groups.has(a.id)) groups.set(a.id, { label: a.label, rows: [] });
+    groups.get(a.id).rows.push(r);
+  }
+
+  const order = [...AISLES.map((a) => a.id), AISLE_OTHER.id];
+  let html = "";
+  for (const gid of order) {
+    const grp = groups.get(gid);
+    if (!grp) continue;
+    grp.rows.sort(
+      (a, b) =>
+        (shopChecks[a.key] ? 1 : 0) - (shopChecks[b.key] ? 1 : 0) ||
+        a.item.localeCompare(b.item),
+    );
+    const gDone = grp.rows.filter((r) => shopChecks[r.key]).length;
+    html += `<li class="shop-group"><span>${esc(grp.label)}</span><span class="fine">${gDone}/${grp.rows.length}</span></li>`;
+    html += grp.rows
+      .map((r) => {
+        const checked = !!shopChecks[r.key];
+        return `<li>
+          <label class="${checked ? "done" : ""}">
+            <input type="checkbox" data-shop="${esc(r.key)}" ${checked ? "checked" : ""} />
+            <span><strong>${esc(r.item)}</strong> — ${prettyQty(r.qty)} ${esc(r.unit)}</span>
+          </label>
+        </li>`;
+      })
+      .join("");
+  }
+  list.innerHTML = html;
 }
 
 /* —— log —— */
@@ -654,14 +858,25 @@ function closeModal() {
 function showRecipe(id) {
   const r = recipeById(id);
   if (!r) return;
-  const target = state.profile.targetServingsPerMeal;
-  const scaled = scaleIngredients(r, target);
+  let portions = state.profile.targetServingsPerMeal;
+
+  const ingredientsHtml = () =>
+    scaleIngredients(r, portions)
+      .map((i) => `<li>${esc(i.item)} — ${prettyQty(i.qty)} ${esc(i.unit)}</li>`)
+      .join("");
+
   openModal(
     r.name,
     `
-    <p class="meta">Made for <strong>${target}</strong> portions · ${r.prepMin + r.cookMin} min · ${r.kcal} kcal per serving</p>
+    <p class="meta" id="modalMeta">${r.prepMin + r.cookMin} min · ${r.kcal} kcal per serving</p>
+    <div class="nut-row">${nutBadges(r)}</div>
+    <div class="stepper" id="modalStepper" role="group" aria-label="Portions">
+      <button type="button" data-step="-1" aria-label="Fewer portions">−</button>
+      <span id="modalPortions">${portions} portions</span>
+      <button type="button" data-step="1" aria-label="More portions">+</button>
+    </div>
     <h4>What you need</h4>
-    <ul>${scaled.map((i) => `<li>${esc(i.item)} — ${prettyQty(i.qty)} ${esc(i.unit)}</li>`).join("")}</ul>
+    <ul id="modalIngredients">${ingredientsHtml()}</ul>
     <h4>How to make it</h4>
     <ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
     `,
@@ -684,12 +899,23 @@ function showRecipe(id) {
       {
         label: "I cooked this",
         onClick: () => {
-          logCooked(id, target);
+          logCooked(id, portions);
           closeModal();
         },
       },
     ],
   );
+
+  const stepper = el("modalStepper");
+  if (stepper) {
+    stepper.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-step]");
+      if (!btn) return;
+      portions = clamp(portions + +btn.getAttribute("data-step"), 1, 50);
+      el("modalPortions").textContent = `${portions} portions`;
+      el("modalIngredients").innerHTML = ingredientsHtml();
+    });
+  }
 }
 
 function showPickSlot(recipeId) {
@@ -764,11 +990,18 @@ function showMealMenu(key, recipeId) {
     {
       label: "Remove",
       onClick: () => {
+        const prev = state.plan[key];
         delete state.plan[key];
         save();
         closeModal();
         paint();
-        toast("Removed");
+        toast("Removed", {
+          undo: () => {
+            state.plan[key] = prev;
+            save();
+            paint();
+          },
+        });
       },
     },
   ]);
@@ -807,11 +1040,18 @@ function showSwap(key) {
   );
   el("modalBody").querySelectorAll("[data-swap]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      const prev = state.plan[key];
       state.plan[key] = btn.getAttribute("data-swap");
       save();
       closeModal();
       paint();
-      toast("Swapped — nice");
+      toast("Swapped — nice", {
+        undo: () => {
+          state.plan[key] = prev;
+          save();
+          paint();
+        },
+      });
     });
   });
 }
@@ -852,6 +1092,7 @@ function logCooked(recipeId, servings) {
   });
   save();
   paint();
+  buzz();
   toast("Logged — good job");
 }
 
@@ -863,6 +1104,7 @@ function recipeScore(r, sharedTokens = null) {
   if (prefs.quickMeals && (r.tags.includes("quick") || r.prepMin + r.cookMin <= 35)) score -= 10;
   if (prefs.mild && r.tags.includes("spicy")) score += 25;
   if (prefs.mild && (r.tags.includes("easy") || r.tags.includes("mild"))) score -= 6;
+  if (prefs.ironFocus && isIronRich(r)) score -= 14;
   // Mealplanner-inspired: reuse ingredients already on the week → shorter shop list
   if (sharedTokens && sharedTokens.size) {
     const mine = recipeTokens(r);
@@ -971,7 +1213,7 @@ function renderGenieResults() {
 }
 
 /* —— Cook Mode (MealKit-inspired) —— */
-let cookState = { id: null, step: 0, wake: null };
+let cookState = { id: null, step: 0, wake: null, timer: null, endAt: 0, stepMin: 0 };
 
 async function requestWakeLock() {
   try {
@@ -995,6 +1237,53 @@ function releaseWakeLock() {
   cookState.wake = null;
 }
 
+function parseStepMinutes(text) {
+  const m = String(text).match(/(\d+)(?:\s*[–—-]\s*(\d+))?\s*(?:min|minute)/i);
+  if (!m) return 0;
+  return clamp(+(m[2] || m[1]), 1, 240);
+}
+
+function clearCookTimer() {
+  if (cookState.timer) clearInterval(cookState.timer);
+  cookState.timer = null;
+  cookState.endAt = 0;
+  cookState.stepMin = 0;
+  const d = el("cookTimerDisplay");
+  if (d) {
+    d.hidden = true;
+    d.classList.remove("done");
+  }
+  const b = el("cookTimerBtn");
+  if (b) b.hidden = true;
+}
+
+function startCookTimer() {
+  const mins = cookState.stepMin;
+  if (!mins) return;
+  const btn = el("cookTimerBtn");
+  const d = el("cookTimerDisplay");
+  if (!d) return;
+  if (btn) btn.hidden = true;
+  d.hidden = false;
+  d.classList.remove("done");
+  cookState.endAt = Date.now() + mins * 60000;
+  const tick = () => {
+    const left = cookState.endAt - Date.now();
+    if (left <= 0) {
+      d.textContent = "Time’s up!";
+      d.classList.add("done");
+      if (cookState.timer) clearInterval(cookState.timer);
+      cookState.timer = null;
+      buzz([200, 100, 200]);
+      return;
+    }
+    const s = Math.ceil(left / 1000);
+    d.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+  tick();
+  cookState.timer = setInterval(tick, 250);
+}
+
 function openCookMode(recipeId) {
   const r = recipeById(recipeId);
   if (!r || !r.steps?.length) return;
@@ -1009,11 +1298,12 @@ function openCookMode(recipeId) {
 }
 
 function closeCookMode() {
+  clearCookTimer();
   const root = el("cookMode");
   if (root) root.hidden = true;
   document.body.classList.remove("cook-open");
   releaseWakeLock();
-  cookState = { id: null, step: 0, wake: null };
+  cookState = { id: null, step: 0, wake: null, timer: null, endAt: 0, stepMin: 0 };
 }
 
 function paintCookStep() {
@@ -1022,10 +1312,20 @@ function paintCookStep() {
   const steps = r.steps;
   const i = clamp(cookState.step, 0, steps.length - 1);
   cookState.step = i;
+  clearCookTimer();
   el("cookRecipeName").textContent = r.name;
   el("cookStepNum").textContent = `Step ${i + 1}`;
   el("cookStepText").textContent = steps[i];
   el("cookProgress").textContent = `${i + 1} / ${steps.length}`;
+  const fill = el("cookBarFill");
+  if (fill) fill.style.width = `${((i + 1) / steps.length) * 100}%`;
+  const mins = parseStepMinutes(steps[i]);
+  cookState.stepMin = mins;
+  const timerBtn = el("cookTimerBtn");
+  if (timerBtn && mins) {
+    timerBtn.hidden = false;
+    timerBtn.textContent = `⏱ Start ${mins} min timer`;
+  }
   const prev = el("cookPrev");
   const next = el("cookNext");
   if (prev) prev.disabled = i === 0;
@@ -1092,12 +1392,22 @@ function autoFillPlan() {
 }
 
 function clearPlan() {
+  const prevPlan = { ...state.plan };
+  const prevChecks = { ...shopChecks };
   state.plan = {};
   shopChecks = {};
   saveChecks(shopChecks);
   save();
   paint();
-  toast("Week cleared");
+  toast("Week cleared", {
+    undo: () => {
+      state.plan = prevPlan;
+      shopChecks = prevChecks;
+      saveChecks(shopChecks);
+      save();
+      paint();
+    },
+  });
 }
 
 function goTab(tab) {
@@ -1143,9 +1453,15 @@ function renderTips() {
   if (chefRail) chefRail.innerHTML = htmlTall;
 }
 
+/* —— Chef: context, chat log, markdown, streaming —— */
 function chefContext() {
-  const meals = Object.values(state.plan)
-    .map((id) => recipeById(id)?.name)
+  const meals = Object.entries(state.plan)
+    .map(([key, id]) => {
+      const r = recipeById(id);
+      if (!r) return null;
+      const [day, slot] = key.split("|");
+      return `${day} ${slot}: ${r.name}`;
+    })
     .filter(Boolean);
   const prefs = state.profile.prefs || {};
   const prefNotes = [];
@@ -1153,6 +1469,7 @@ function chefContext() {
   if (prefs.highProtein) prefNotes.push("high protein");
   if (prefs.vegetarianLean) prefNotes.push("likes more vegetarian meals");
   if (prefs.quickMeals) prefNotes.push("prefers quick meals");
+  if (prefs.ironFocus) prefNotes.push("wants iron-rich meals (energy, period-friendly)");
   return {
     name: (state.profile.displayName || "").trim() || null,
     people: state.profile.people,
@@ -1160,17 +1477,207 @@ function chefContext() {
     days: state.profile.days,
     notes: [state.profile.notes || "", ...prefNotes].filter(Boolean).join(". "),
     planMeals: meals.slice(0, 21),
+    recipeBook: safeRecipes().map(
+      (r) =>
+        `${r.name} (${r.prepMin + r.cookMin} min, ${r.proteinG}g protein, ${r.kcal} kcal${
+          isIronRich(r) ? ", iron-rich" : ""
+        }${isCalciumRich(r) ? ", calcium-rich" : ""})`,
+    ),
     bans: BANNED_INGREDIENTS,
   };
 }
 
-function appendChat(role, text) {
+/** Tiny safe markdown: escape first, then **bold**, `code`, - bullets, 1. lists. */
+function mdLite(text) {
+  const inline = (s) =>
+    esc(s)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
+  const lines = String(text).split(/\r?\n/);
+  let html = "";
+  let inUl = false;
+  let inOl = false;
+  const closeLists = () => {
+    if (inUl) {
+      html += "</ul>";
+      inUl = false;
+    }
+    if (inOl) {
+      html += "</ol>";
+      inOl = false;
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) {
+      closeLists();
+      continue;
+    }
+    let m;
+    if ((m = line.match(/^#{1,4}\s+(.*)/))) {
+      closeLists();
+      html += `<p class="md-h">${inline(m[1])}</p>`;
+    } else if ((m = line.match(/^[-*•]\s+(.*)/))) {
+      if (!inUl) {
+        closeLists();
+        html += "<ul>";
+        inUl = true;
+      }
+      html += `<li>${inline(m[1])}</li>`;
+    } else if ((m = line.match(/^\d+[.)]\s+(.*)/))) {
+      if (!inOl) {
+        closeLists();
+        html += "<ol>";
+        inOl = true;
+      }
+      html += `<li>${inline(m[1])}</li>`;
+    } else {
+      closeLists();
+      html += `<p>${inline(line)}</p>`;
+    }
+  }
+  closeLists();
+  return html;
+}
+
+/** Find book recipes mentioned by exact name in a reply. */
+function recipeMentions(text, limit = 3) {
+  const l = String(text).toLowerCase();
+  const found = [];
+  for (const r of safeRecipes()) {
+    if (l.includes(r.name.toLowerCase())) found.push(r);
+    if (found.length >= limit) break;
+  }
+  return found;
+}
+
+function chatScrollDown() {
   const box = el("chefChat");
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+function makeBubble(role, text, { typing = false } = {}) {
   const row = document.createElement("div");
   row.className = `bubble ${role}`;
-  row.textContent = text;
-  box.appendChild(row);
-  box.scrollTop = box.scrollHeight;
+  if (typing) {
+    row.classList.add("typing");
+    row.innerHTML = "<span></span><span></span><span></span>";
+  } else if (role === "chef") {
+    row.classList.add("md");
+    row.innerHTML = mdLite(text);
+  } else {
+    row.textContent = text;
+  }
+  return row;
+}
+
+function appendSuggestChips(afterNode, reply) {
+  const hits = recipeMentions(reply);
+  if (!hits.length) return;
+  const rowEl = document.createElement("div");
+  rowEl.className = "chat-suggest";
+  rowEl.innerHTML = hits
+    .map(
+      (r) =>
+        `<button type="button" data-chip-open="${r.id}">${esc(r.name)} ›</button>`,
+    )
+    .join("");
+  afterNode.after(rowEl);
+}
+
+function renderChat() {
+  const box = el("chefChat");
+  if (!box) return;
+  box.innerHTML = "";
+  let lastChef = null;
+  for (const m of chatLog) {
+    const node = makeBubble(m.role, m.text);
+    box.appendChild(node);
+    if (m.role === "chef") lastChef = { node, text: m.text };
+  }
+  if (lastChef) appendSuggestChips(lastChef.node, lastChef.text);
+  chatScrollDown();
+}
+
+function seedChatGreeting() {
+  if (chatLog.length) return;
+  const name = (state.profile.displayName || "").trim();
+  chatLog.push({
+    role: "chef",
+    text: name
+      ? `Hey ${name} — ask me anything about food, prep, shopping, or swaps. I never push garlic or sourdough.`
+      : "Hey — ask me anything about food, prep, shopping, or swaps. I never push garlic or sourdough.",
+    t: Date.now(),
+  });
+  saveChat();
+}
+
+function clearChat() {
+  chatLog = [];
+  saveChat();
+  seedChatGreeting();
+  renderChat();
+  toast("Chat cleared");
+}
+
+/** Offline chef — mirrors the server's rule-based advice, plus real book matches. */
+function localChefReply(message) {
+  const msg = message.toLowerCase();
+  const p = state.profile;
+  const name = (p.displayName || "").trim();
+  const hi = name ? `${name}, ` : "";
+  const portions = p.targetServingsPerMeal;
+
+  // Allow "without garlic" / "no sourdough"; only refuse asks *for* banned ingredients.
+  const banAsk = msg
+    .replace(/\b(no|not|without|skip(?:ping)?|never|avoid(?:ing)?|hate|free\s+from|zero)\s+(garlic|sourdough)\b/g, " ")
+    .match(/\b(garlic|sourdough)\b/);
+  if (banAsk) {
+    return `${hi}we skip garlic and sourdough here. For flavour use ginger, onion, lemon, herbs, paprika, cumin, or soy. For bread, grab plain wraps, rice, or normal soft rolls.`;
+  }
+  if (/(lose weight|weight loss|skinny|\bdieting\b|\bfasting\b|skip(?:ping)? meals|\bcut calories\b|\bcalorie deficit\b)/.test(msg)) {
+    return `${hi}not my lane — food here is fuel, not rules. Regular balanced meals (protein + veg + carbs) are what keep you feeling good. If you're worried about your body, chat to your GP or someone you trust. Meanwhile I've got you for tasty, easy meals.`;
+  }
+  if (/(period|cramp|pms|menstrual)/.test(msg)) {
+    const iron = safeRecipes().filter(isIronRich).slice(0, 3).map((r) => `**${r.name}**`);
+    return `${hi}period week calls for warm, comfy food and a bit of extra iron. From the book: ${iron.join(", ")}. Soups and pasta bakes are great, and some chocolate is completely fine. Be kind to yourself.`;
+  }
+  if (/(tired|low energy|exhausted|no energy|fatigue)/.test(msg)) {
+    const iron = safeRecipes().filter(isIronRich).slice(0, 3).map((r) => `**${r.name}**`);
+    return `${hi}always-tired is often a fuel thing — regular meals and iron-rich dinners help. Try ${iron.join(", ")}, or the Iron filter in the Book. If it doesn't lift, mention it to your GP.`;
+  }
+  if (/(meal prep|mealprep|prep for a full week|full week|prep a week|week of meals)/.test(msg)) {
+    return `${hi}easy week rhythm: pick 2–3 dinners that freeze well, cook ${portions} portions each, and keep breakfasts as jars (oats / yoghurt / egg muffins). On Plan tap Auto-fill, tweak two nights with Swap, then open Shop for one shopping list. Cool food fast, freeze flat, label name + date.`;
+  }
+  if (/(protein|gym|muscle)/.test(msg)) {
+    return `${hi}try to get a solid protein at every meal. Cooking about ${portions} portions at a time? Batch chicken, mince, eggs, yoghurt, or beans. Fill your week, then use Shop so you only buy what you need.`;
+  }
+  if (/(breakfast|morning)/.test(msg)) {
+    return `${hi}breakfast is easiest as jars — oats, yoghurt, or egg muffins. Make 5 on Sunday night. Zero thinking in the morning.`;
+  }
+  if (/(shop|grocery|buy)/.test(msg)) {
+    return `${hi}go Plan → Auto-fill (or add meals yourself), then open Shop. The list is already sized for you. Tick stuff off as you grab it.`;
+  }
+  if (/(swap|bored|same|boring)/.test(msg)) {
+    return `${hi}on Plan, tap a meal → Swap this. You’ll get similar easy options (no garlic, no sourdough). Change one dinner a week so it doesn’t feel samey.`;
+  }
+  if (/(freezer|freeze|batch)/.test(msg)) {
+    return `${hi}cook ${portions} portions, cool them quick, freeze flat. Label name + date. Keep one tray in the fridge for the next couple of days so nothing goes off.`;
+  }
+  if (/(calorie|kcal|energy)/.test(msg)) {
+    return `${hi}every recipe shows kcal per serving — tap the card to see. Each day on Plan shows a rough total too.`;
+  }
+  // Sounds like ingredients? Match the actual book.
+  const hits = matchPantry(message, 999).filter((h) => h.hits > 0);
+  if (hits.length >= 2) {
+    const names = hits.slice(0, 3).map((h) => `**${h.r.name}**`);
+    return `${hi}with what you’ve got, from the book: ${names.join(", ")}. Tap one below to open it, or use “What can I make?” above for more.`;
+  }
+  const planned = planCount();
+  if (planned) {
+    return `${hi}you’ve got ${planned} meals planned for ${p.people} people, in batches of ${portions}. Next: open Shop for one list, or ask me about a dinner you want to swap.`;
+  }
+  return `${hi}want some ideas? Browse Recipes or tap Auto-fill to get a week going. Batches are ${portions} portions — adjust that in You. Ask me about protein, shopping, swaps, or calories anytime.`;
 }
 
 async function checkAiHealth() {
@@ -1180,7 +1687,7 @@ async function checkAiHealth() {
     const res = await fetch("/api/health", { cache: "no-store" });
     const data = await res.json();
     status.textContent = data.ai
-      ? "Chef is online"
+      ? "Chef is online — live answers"
       : "Chef is ready offline (smart tips still work)";
     status.dataset.mode = data.ai ? "ai" : "local";
   } catch {
@@ -1189,34 +1696,95 @@ async function checkAiHealth() {
   }
 }
 
+function chatHistoryForServer() {
+  // everything up to (not including) the message we're about to send
+  return chatLog.slice(0, -1).slice(-CHAT_HISTORY_SENT).map((m) => ({
+    role: m.role === "user" ? "user" : "assistant",
+    content: m.text,
+  }));
+}
+
+async function streamChef(text, history, onDelta) {
+  const res = await fetch("/api/chef/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: text, context: chefContext(), history }),
+  });
+  if (!res.ok || !res.body) throw new Error("stream_unavailable");
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let full = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    full += dec.decode(value, { stream: true });
+    onDelta(full);
+  }
+  full += dec.decode();
+  return full;
+}
+
 async function askChef(message) {
   const text = (message || "").trim();
-  if (!text) return;
-  appendChat("user", text);
+  if (!text || chefBusy) return;
+  chefBusy = true;
+
+  chatLog.push({ role: "user", text, t: Date.now() });
+  saveChat();
+  const box = el("chefChat");
+  // drop stale suggestion chips
+  box.querySelectorAll(".chat-suggest").forEach((n) => n.remove());
+  box.appendChild(makeBubble("user", text));
+  chatScrollDown();
+
   el("chefInput").value = "";
   const send = el("chefSend");
   send.disabled = true;
   send.textContent = "…";
-  try {
-    const res = await fetch("/api/chef", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, context: chefContext() }),
-    });
-    const data = await res.json();
-    appendChat("chef", data.reply || "Hmm, nothing came back — try again?");
-    if (data.source === "local" || data.source === "local_fallback") {
-      /* quiet */
+
+  const bubble = makeBubble("chef", "", { typing: true });
+  box.appendChild(bubble);
+  chatScrollDown();
+
+  const history = chatHistoryForServer();
+  const paintPartial = (t) => {
+    if (bubble.classList.contains("typing")) {
+      bubble.classList.remove("typing");
+      bubble.classList.add("md");
     }
+    bubble.innerHTML = mdLite(t);
+    chatScrollDown();
+  };
+
+  let reply = "";
+  try {
+    reply = (await streamChef(text, history, paintPartial)).trim();
+    if (!reply) throw new Error("empty_reply");
   } catch {
-    appendChat(
-      "chef",
-      "Can’t reach the chef right now. Use Recipes + Plan for now, or try again in a sec.",
-    );
-  } finally {
-    send.disabled = false;
-    send.textContent = "Send";
+    // streaming failed — try plain JSON endpoint, then full offline fallback
+    try {
+      const res = await fetch("/api/chef", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, context: chefContext(), history }),
+      });
+      const data = await res.json();
+      reply = (data.reply || "").trim();
+      if (!reply) throw new Error("empty_reply");
+    } catch {
+      reply = localChefReply(text);
+    }
   }
+
+  paintPartial(reply);
+  chatLog.push({ role: "chef", text: reply, t: Date.now() });
+  saveChat();
+  appendSuggestChips(bubble, reply);
+  chatScrollDown();
+
+  send.disabled = false;
+  send.textContent = "Send";
+  chefBusy = false;
 }
 
 function paint() {
@@ -1248,7 +1816,7 @@ function bind() {
   const resetBtn = el("resetData");
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
-      if (confirm("Wipe plan, shop ticks, profile, and cooked log? You’ll set up again.")) {
+      if (confirm("Wipe plan, shop ticks, profile, chat, and cooked log? You’ll set up again.")) {
         resetAllData();
       }
     });
@@ -1256,6 +1824,23 @@ function bind() {
 
   bindPrefGrid(el("setupPrefs"));
   bindPrefGrid(el("profilePrefs"));
+
+  const themeRoot = el("themeChoice");
+  if (themeRoot) {
+    themeRoot.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-theme-choice]");
+      if (!btn) return;
+      const choice = btn.getAttribute("data-theme-choice");
+      if (!THEME_KEYS.includes(choice)) return;
+      state.profile.theme = choice;
+      save();
+      paintThemeChips();
+      applyTheme();
+    });
+  }
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+    if ((state.profile.theme || "auto") === "auto") applyTheme();
+  });
 
   el("setupBack").addEventListener("click", () => {
     if (setupStep <= 0) return;
@@ -1332,6 +1917,8 @@ function bind() {
   if (cookPrevBtn) cookPrevBtn.addEventListener("click", cookPrev);
   const cookNextBtn = el("cookNext");
   if (cookNextBtn) cookNextBtn.addEventListener("click", cookNext);
+  const cookTimerBtn = el("cookTimerBtn");
+  if (cookTimerBtn) cookTimerBtn.addEventListener("click", startCookTimer);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && cookState.id) requestWakeLock();
   });
@@ -1339,6 +1926,20 @@ function bind() {
   el("chefForm").addEventListener("submit", (e) => {
     e.preventDefault();
     askChef(el("chefInput").value);
+  });
+  // Enter sends, Shift+Enter makes a new line
+  el("chefInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      askChef(el("chefInput").value);
+    }
+  });
+  const chatClearBtn = el("chatClear");
+  if (chatClearBtn) chatClearBtn.addEventListener("click", clearChat);
+  el("chefChat").addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-chip-open]");
+    if (!chip) return;
+    showRecipe(chip.getAttribute("data-chip-open"));
   });
   el("quickAsks").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-ask]");
@@ -1426,6 +2027,7 @@ function bind() {
     if (input.checked) shopChecks[key] = true;
     else delete shopChecks[key];
     saveChecks(shopChecks);
+    buzz(8);
     renderGrocery();
   });
 
@@ -1456,7 +2058,10 @@ function bind() {
   el("modalBackdrop").addEventListener("click", closeModal);
 
   document.querySelectorAll(".tabbar [data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => goTab(btn.getAttribute("data-tab")));
+    btn.addEventListener("click", () => {
+      buzz(6);
+      goTab(btn.getAttribute("data-tab"));
+    });
   });
 
   el("logRecipe").innerHTML = safeRecipes()
@@ -1468,24 +2073,17 @@ function bind() {
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=16").then((r) => r.update()).catch(() => {});
+    navigator.serviceWorker.register("./sw.js?v=20").then((r) => r.update()).catch(() => {});
   });
 }
 
+applyTheme();
 bind();
+seedChatGreeting();
+renderChat();
 paint();
 checkAiHealth();
 
 if (needsSetup()) {
   showSetup(0);
-}
-
-const chefName = (state.profile.displayName || "").trim();
-if (!el("chefChat").children.length) {
-  appendChat(
-    "chef",
-    chefName
-      ? `Hey ${chefName} — ask me anything about food, prep, shopping, or swaps. I never push garlic or sourdough.`
-      : "Hey — ask me anything about food, prep, shopping, or swaps. I never push garlic or sourdough.",
-  );
 }

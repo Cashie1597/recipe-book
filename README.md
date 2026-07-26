@@ -63,8 +63,9 @@ Everything stays in **browser localStorage** on the device that uses the app. Ho
 ## AI Chef + tips
 
 - **Chef** tab: “Ask my AI chef” chat + quick prompts + tip cards.
-- Server: `server.py` serves static files and `POST /api/chef`, `GET /api/health`.
-- **Without a key:** local rule-based chef (still useful; never suggests garlic/sourdough).
+- Server: `server.py` serves static files and `POST /api/chef`, `POST /api/chef/stream` (streamed replies), `GET /api/health`.
+- Chat remembers the conversation (multi-turn history) and knows the recipe book — replies that name a recipe become tappable links in the app.
+- **Without a key:** local rule-based chef (still useful; never suggests garlic/sourdough). The browser also has its own offline chef if the server is unreachable.
 - **Live AI (any OpenAI-compatible API — Groq, Google AI Studio, OpenRouter, xAI…):** on Fedora create:
 
 ```bash
@@ -79,4 +80,18 @@ Key stays server-side only — never in the browser.
 
 ## Project path
 
-`/Users/cashie/PROJECTS/bulk-meal-planner`
+`/Users/cashie/PROJECTS/bulk-meal-planner`  
+GitHub: https://github.com/Cashie1597/recipe-book
+
+## PWA cache note
+
+After shipping static changes, bump **both**:
+
+- `CACHE` in `sw.js` (e.g. `v20` → `v21`)
+- `?v=` on CSS/JS in `index.html` and the SW register URL in `js/app.js`
+
+Otherwise installed PWAs can keep an old shell.
+
+## Security note (Fedora / Tailscale)
+
+`/api/chef` is open to whoever can reach the port. Keep the box on a trusted network, or set `BIND=127.0.0.1` behind a reverse proxy with auth. Do not expose `:8766` to the public internet with `AI_API_KEY` set.

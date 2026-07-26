@@ -1106,6 +1106,28 @@ export function scaleIngredients(recipe, targetServings) {
   });
 }
 
+/* —— Women's health helpers: heuristic nutrient tags —— */
+// Word-boundary patterns — avoid tagging every "bean"/"egg" recipe as iron-rich.
+const IRON_RE = /\b(beef|lamb|mince|lentils?|chickpeas?|black beans?|kidney beans?|spinach|kale|tofu|tempeh|quinoa|eggs?|prawns?|turkey|liver)\b/;
+const CALCIUM_RE = /\b(yoghurts?|yogurts?|milk|cheeses?|cottage|feta|parmesan|mozzarella|tofu|chia|tahini|broccoli)\b/;
+
+function recipeText(recipe) {
+  return [recipe.name, ...(recipe.ingredients || []).map((i) => i.item || "")]
+    .join(" ")
+    .toLowerCase()
+    .replace(/coconut milk/g, "coconut"); // coconut milk isn't a calcium source
+}
+
+/** Good iron sources for the “iron = energy” angle (periods, growth). Heuristic, not medical. */
+export function isIronRich(recipe) {
+  return IRON_RE.test(recipeText(recipe));
+}
+
+/** Good calcium sources (bones). Heuristic, not medical. */
+export function isCalciumRich(recipe) {
+  return CALCIUM_RE.test(recipeText(recipe));
+}
+
 /**
  * Suggest swaps for a recipe: similar tags/protein, never banned.
  */
