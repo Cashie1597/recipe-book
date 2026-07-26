@@ -9,3 +9,5 @@ __pycache__/
 .idea/
 .vscode/
 tmp/
+DEPLOY.private.md
+*.private.md

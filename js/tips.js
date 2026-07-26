@@ -1,7 +1,7 @@
 /**
  * Short cooking tips — video-style cards.
  * youtubeId = public how-to clips (youtube-nocookie embed).
- * Copy aimed at teens: clear, chill, not cringe.
+ * Tip copy: clear, chill, practical.
  */
 export const TIPS = [
   {
@@ -69,7 +69,7 @@ export const TIPS = [
   {
     id: "strong-bones",
     title: "Strong bones start now",
-    body: "Your bones bank calcium in your teens. Yoghurt, cheese, milky oats — easy daily wins. The Calcium filter finds them.",
+    body: "Yoghurt, cheese, milky oats — easy calcium wins. The Calcium filter finds them in the Book.",
     tag: "Health",
   },
   {
