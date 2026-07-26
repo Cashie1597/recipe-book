@@ -60,4 +60,28 @@ export const TIPS = [
     tag: "Tips",
     youtubeId: "1N6hbRbyAeQ",
   },
+  {
+    id: "iron-energy",
+    title: "Iron = energy",
+    body: "Feeling wiped, especially around your period? Iron-rich meals help — beef, lentils, spinach, tofu. Look for the Iron-rich tag in the Book.",
+    tag: "Health",
+  },
+  {
+    id: "strong-bones",
+    title: "Strong bones start now",
+    body: "Your bones bank calcium in your teens. Yoghurt, cheese, milky oats — easy daily wins. The Calcium filter finds them.",
+    tag: "Health",
+  },
+  {
+    id: "period-comfort",
+    title: "Period week food",
+    body: "Warm and comfy beats fancy: soups, pasta bakes, extra iron. Chocolate is allowed. Be kind to yourself.",
+    tag: "Health",
+  },
+  {
+    id: "fuel-not-rules",
+    title: "Food is fuel, not rules",
+    body: "Regular meals, snacks on hand, breakfast before school. No good foods, no bad foods — just food that keeps you going.",
+    tag: "Real talk",
+  },
 ];
